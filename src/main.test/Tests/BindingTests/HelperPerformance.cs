@@ -6,10 +6,13 @@ using PKISharp.WACS.UnitTests.Mock.Clients;
 using PKISharp.WACS.UnitTests.Mock.Services;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 
 namespace PKISharp.WACS.UnitTests.Tests.BindingTests
 {
     [TestClass]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
     public class HelperPerformance
     {
         private readonly ILogService log;
@@ -26,7 +29,7 @@ namespace PKISharp.WACS.UnitTests.Tests.BindingTests
                 for (var j = 0; j < 10; j++)
                 {
                     var randomBindingOptions = new BindingOptions();
-                    var randomId = "a" + ShortGuid.NewGuid().ToString() + ".nl";
+                    var randomId = "a" + ShortGuid.NewGuid().ToString().Replace("-", "") + ".nl";
                     randomBindingOptions = randomBindingOptions.WithHost(randomId.ToLowerInvariant());
                     bindingList.Add(new MockBinding(randomBindingOptions));
                 };

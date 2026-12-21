@@ -26,7 +26,6 @@ namespace PKISharp.WACS.Host
             DueDateStaticService dueDateService,
             IRenewalStore renewalStore,
             ArgumentsParser argumentsParser,
-            AdminService adminService,
             RenewalCreator renewalCreator,
             RenewalManager renewalManager,
             IAutoRenewService taskScheduler,
@@ -104,12 +103,6 @@ namespace PKISharp.WACS.Host
                 Choice.Create(() => UpdateAccount(RunLevel.Interactive),
                     accountManager.ListAccounts().Any() ? "ACME account details" : "Create ACME account", "A"),
 
-                Choice.Create(() => Import(RunLevel.Interactive | RunLevel.Advanced), 
-                    "Import scheduled renewals from WACS/LEWS 1.9.x", "I",
-                    state: !adminService.IsAdmin ? 
-                        State.DisabledState("Run as an administrator to allow search for legacy renewals.") : 
-                        State.EnabledState()),
-
                 Choice.Create(() => Encrypt(RunLevel.Interactive), 
                     "Encrypt/decrypt configuration", "M"),
 
@@ -156,7 +149,7 @@ namespace PKISharp.WACS.Host
             var encryptConfig = settings.Security.EncryptConfig;
             if (!userApproved)
             {
-                input.Show(null, "To move your installation of simple-acme to another machine, you will want " +
+                input.Show(null, "To move your installation of the program to another machine, you will want " +
                 "to copy the data directory's files to the new machine. However, if you use the Encrypted Configuration option, your renewal " +
                 "files contain protected data that is dependent on your local machine. You can " +
                 "use this tools to temporarily unprotect your data before moving from the old machine. " +

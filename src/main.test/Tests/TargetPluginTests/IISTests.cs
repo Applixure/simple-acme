@@ -6,14 +6,18 @@ using PKISharp.WACS.DomainObjects;
 using PKISharp.WACS.Extensions;
 using PKISharp.WACS.Plugins.TargetPlugins;
 using PKISharp.WACS.Services;
+using PKISharp.WACS.Services.Encryption;
+using PKISharp.WACS.Services.Serialization;
 using PKISharp.WACS.UnitTests.Mock;
 using PKISharp.WACS.UnitTests.Mock.Services;
+using System;
 using System.Linq;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 
 namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
 {
+    [OSCondition(OperatingSystems.Windows)]
     [SupportedOSPlatform("windows")]
     [TestClass]
     public class IISTests
@@ -39,7 +43,8 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
             var optionsParser = new ArgumentsParser(log, new MockAssemblyService(log), commandLine.Split(' '));
             var input = new Mock.Services.InputService([]);
             var secretService = new SecretServiceManager(MockContainer.TestScope(), input, plugins, log);
-            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService);
+            var psFactory = new ProtectedStringFactory(new MockProtector(), log);
+            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService, psFactory);
             var args = new MainArguments();
             var x = new IISOptionsFactory(log, helper, args, argsInput);
             return x.Default().Result;
@@ -64,7 +69,7 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
                 Assert.AreEqual(regex, options.IncludeRegex?.ToString());
                 var target = Target(options);
                 Assert.IsNotNull(target);
-                var allHosts = target.GetIdentifiers(true);
+                var allHosts = target.GetIdentifiers();
                 Assert.IsTrue(allHosts.All(x => Regex.Match(x.Value, regex).Success));
             }
         }
@@ -81,7 +86,7 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
                 Assert.AreEqual($"*{pattern}*", options.IncludePattern?.ToString());
                 var target = Target(options);
                 Assert.IsNotNull(target);
-                var allHosts = target.GetIdentifiers(true);
+                var allHosts = target.GetIdentifiers();
                 Assert.IsTrue(allHosts.All(x => x.Value.Contains(pattern)));
             }
         }

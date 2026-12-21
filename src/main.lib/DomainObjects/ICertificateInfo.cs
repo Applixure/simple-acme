@@ -1,5 +1,6 @@
 ﻿using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.X509;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Services;
 using System.Collections.Generic;
 
@@ -13,9 +14,21 @@ namespace PKISharp.WACS.DomainObjects
         PfxWrapper Collection { get; }
 
         /// <summary>
-        /// The main certificate
+        /// The leaf certificate
         /// </summary>
-        X509Certificate Certificate { get; }
+        X509Certificate Leaf { get; }
+
+        /// <summary>
+        /// The intermediate certificate chain, in the correct 
+        /// order excluding the leaf certificate and the root 
+        /// certificate.
+        /// </summary>
+        IEnumerable<X509Certificate> Intermediates { get; }
+
+        /// <summary>
+        /// The root certificate
+        /// </summary>
+        X509Certificate? Root { get; }
 
         /// <summary>
         /// Private key in Bouncy Castle format
@@ -23,14 +36,9 @@ namespace PKISharp.WACS.DomainObjects
         AsymmetricKeyParameter? PrivateKey { get; }
 
         /// <summary>
-        /// The certificate chain, in the correct order
-        /// </summary>
-        IEnumerable<X509Certificate> Chain { get; }
-
-        /// <summary>
         /// The common name / subject name
         /// </summary>
-        Identifier? CommonName { get; }
+        DnsIdentifier? CommonName { get; }
 
         /// <summary>
         /// The Subject Alternative Names (up to 100 for Let's Encrypt)
@@ -45,12 +53,12 @@ namespace PKISharp.WACS.DomainObjects
         string FriendlyName { get; }
 
         /// <summary>
-        /// Main certificate hash
+        /// Leaf certificate hash
         /// </summary>
         byte[] GetHash();
 
         /// <summary>
-        /// Main certificate thumbprint
+        /// Leaf certificate thumbprint
         /// </summary>
         string Thumbprint { get; }
     }

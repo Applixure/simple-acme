@@ -5,6 +5,8 @@ using PKISharp.WACS.Configuration.Arguments;
 using PKISharp.WACS.DomainObjects;
 using PKISharp.WACS.Plugins.TargetPlugins;
 using PKISharp.WACS.Services;
+using PKISharp.WACS.Services.Encryption;
+using PKISharp.WACS.Services.Serialization;
 using PKISharp.WACS.UnitTests.Mock;
 using PKISharp.WACS.UnitTests.Mock.Services;
 using System.Linq;
@@ -13,6 +15,7 @@ using System.Runtime.Versioning;
 namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
 {
     [SupportedOSPlatform("windows")]
+    [OSCondition(OperatingSystems.Windows)]
     [TestClass]
     public class IISSitesTests
     {
@@ -40,7 +43,8 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
             var optionsParser = new ArgumentsParser(log, new MockAssemblyService(log), commandLine.Split(' '));
             var input = new Mock.Services.InputService([]);
             var secretService = new SecretServiceManager(MockContainer.TestScope(), input, plugins, log);
-            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService);
+            var psFactory = new ProtectedStringFactory(new MockProtector(), log);
+            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService, psFactory);
             var args = new MainArguments();
             var x = new IISOptionsFactory(log, helper, args, argsInput);
             return x.Default().Result;
@@ -74,7 +78,7 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
                     var target = Target(options);
                     Assert.IsNotNull(target);
                     Assert.IsTrue(validator.IsValid(target));
-                    Assert.AreEqual(target.CommonName?.Value, siteA.Bindings.First().Host); // First binding
+                    Assert.AreEqual(target.CommonName?.Host, siteA.Bindings.First().Host); // First binding
                     Assert.IsTrue(target.IIS);
                     Assert.HasCount(2, target.Parts);
                     Assert.AreEqual(target.Parts.First().SiteId, siteIdA);
@@ -138,7 +142,7 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
                 var target = Target(options);
                 Assert.IsNotNull(target); 
                 Assert.IsTrue(validator.IsValid(target));
-                Assert.AreEqual(target.CommonName?.Value, siteA.Bindings.ElementAt(1).Host); // 2nd binding, first is excluded
+                Assert.AreEqual(target.CommonName?.Host, siteA.Bindings.ElementAt(1).Host); // 2nd binding, first is excluded
             }
         }
 
@@ -171,7 +175,7 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
             var target = Target(options);
             Assert.IsNotNull(target); 
             Assert.IsTrue(validator.IsValid(target));
-            Assert.AreEqual(site.Bindings.First().Host, target.CommonName?.Value);
+            Assert.AreEqual(site.Bindings.First().Host, target.CommonName?.Host);
         }
 
         [TestMethod]

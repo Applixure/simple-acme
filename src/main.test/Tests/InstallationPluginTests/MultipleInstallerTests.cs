@@ -5,16 +5,20 @@ using PKISharp.WACS.Clients.IIS;
 using PKISharp.WACS.Configuration;
 using PKISharp.WACS.Configuration.Arguments;
 using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Plugins;
 using PKISharp.WACS.Plugins.InstallationPlugins;
 using PKISharp.WACS.Plugins.Interfaces;
 using PKISharp.WACS.Plugins.Resolvers;
 using PKISharp.WACS.Plugins.StorePlugins;
 using PKISharp.WACS.Services;
+using PKISharp.WACS.Services.Encryption;
+using PKISharp.WACS.Services.Serialization;
 using PKISharp.WACS.UnitTests.Mock.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Threading.Tasks;
 
 namespace PKISharp.WACS.UnitTests.Tests.InstallationPluginTests
@@ -38,6 +42,8 @@ namespace PKISharp.WACS.UnitTests.Tests.InstallationPluginTests
         /// </summary>
         /// <returns></returns>
         [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
+        [SupportedOSPlatform("windows")]
         public async Task Regular()
         {
             var commandLine = "--installation iis";
@@ -59,6 +65,8 @@ namespace PKISharp.WACS.UnitTests.Tests.InstallationPluginTests
             _ = builder.RegisterType<SecretService>().As<ISecretService>();
             _ = builder.RegisterType<SecretServiceManager>(); 
             _ = builder.RegisterType<AutofacBuilder>().As<IAutofacBuilder>();
+            _ = builder.RegisterType<ProtectedStringFactory>().SingleInstance();
+            _ = builder.RegisterType<DpApiProtector>().As<IProtector>().SingleInstance();
             _ = builder.RegisterInstance(new Target(new DnsIdentifier("www.example.com")));
             _ = builder.RegisterInstance(plugins).
                     As<IPluginService>().

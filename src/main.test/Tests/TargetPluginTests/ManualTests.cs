@@ -1,10 +1,14 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PKISharp.WACS.Configuration;
 using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Plugins.TargetPlugins;
 using PKISharp.WACS.Services;
+using PKISharp.WACS.Services.Encryption;
+using PKISharp.WACS.Services.Serialization;
 using PKISharp.WACS.UnitTests.Mock;
 using PKISharp.WACS.UnitTests.Mock.Services;
+using Serilog;
 using System;
 using System.Linq;
 
@@ -29,7 +33,8 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
             var optionsParser = new ArgumentsParser(log, new MockAssemblyService(log), commandLine.Split(' '));
             var input = new Mock.Services.InputService([]);
             var secretService = new SecretServiceManager(MockContainer.TestScope(), input, plugins, log);
-            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService);
+            var psFactory = new ProtectedStringFactory(new MockProtector(), log);
+            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService, psFactory);
             var x = new ManualOptionsFactory(argsInput);
             return x.Default().Result;
         }
@@ -58,12 +63,12 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
         [TestMethod]
         public void Puny()
         {
-            var options = Options($"--host xn--/-9b3b774gbbb.example.com");
+            var options = Options($"--host xn--rstz71eb1a.example.com");
             Assert.IsNotNull(options);
             if (options != null)
             {
-                Assert.AreEqual("经/已經.example.com", options.CommonName);
-                Assert.AreEqual("经/已經.example.com", options.AlternativeNames.First());
+                Assert.AreEqual("经已經.example.com", options.CommonName);
+                Assert.AreEqual("经已經.example.com", options.AlternativeNames.First());
                 var tar = Target(options);
                 Assert.IsNotNull(tar);
                 Assert.IsTrue(validator.IsValid(tar));
@@ -73,12 +78,12 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
         [TestMethod]
         public void PunyWildcard()
         {
-            var options = Options($"--host *.xn--/-9b3b774gbbb.example.com");
+            var options = Options($"--host *.xn--rstz71eb1a.example.com");
             Assert.IsNotNull(options);
             if (options != null)
             {
-                Assert.AreEqual("*.经/已經.example.com", options.CommonName);
-                Assert.AreEqual("*.经/已經.example.com", options.AlternativeNames.First());
+                Assert.AreEqual("*.经已經.example.com", options.CommonName);
+                Assert.AreEqual("*.经已經.example.com", options.AlternativeNames.First());
                 var tar = Target(options);
                 Assert.IsNotNull(tar);
                 Assert.IsTrue(validator.IsValid(tar));
@@ -88,12 +93,12 @@ namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
         [TestMethod]
         public void PunySubDomain()
         {
-            var options = Options($"--host xn--/-9b3b774gbbb.xn--/-9b3b774gbbb.example.com");
+            var options = Options($"--host xn--rstz71eb1a.xn--rstz71eb1a.example.com");
             Assert.IsNotNull(options);
             if (options != null)
             {
-                Assert.AreEqual("经/已經.经/已經.example.com", options.CommonName);
-                Assert.AreEqual("经/已經.经/已經.example.com", options.AlternativeNames.First());
+                Assert.AreEqual("经已經.经已經.example.com", options.CommonName);
+                Assert.AreEqual("经已經.经已經.example.com", options.AlternativeNames.First());
                 var tar = Target(options);
                 Assert.IsNotNull(tar);
                 Assert.IsTrue(validator.IsValid(tar));

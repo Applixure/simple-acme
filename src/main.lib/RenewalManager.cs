@@ -5,6 +5,7 @@ using PKISharp.WACS.Clients.IIS;
 using PKISharp.WACS.Configuration;
 using PKISharp.WACS.Configuration.Arguments;
 using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Extensions;
 using PKISharp.WACS.Plugins.Base.Options;
 using PKISharp.WACS.Plugins.Interfaces;
@@ -307,7 +308,7 @@ namespace PKISharp.WACS
                         }
                         value.Add(renewal);
                     }
-                    foreach (var host in targetPart.GetIdentifiers(true))
+                    foreach (var host in targetPart.GetIdentifiers())
                     {
                         if (!foundHosts.TryGetValue(host, out var value))
                         {
@@ -394,22 +395,22 @@ namespace PKISharp.WACS
         {
             var options = new List<Choice<Func<Task<IEnumerable<Renewal>>>>>
             {
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
+                Choice.Create(
                     () => FilterRenewalsByFriendlyName(current),
                     "Filter by friendly name"),
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
+                Choice.Create(
                     () => Task.FromResult(current.Where(x => dueDate.IsDue(x))),
                     "Filter by due status (keep due)"),
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
+                Choice.Create(
                     () => Task.FromResult(current.Where(x => !dueDate.IsDue(x))),
                     "Filter by due status (remove due)"),
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
-                    () => Task.FromResult(current.Where(x => x.History.Last().Success != true)),
+                Choice.Create(
+                    () => Task.FromResult(current.Where(x => x.History.LastOrDefault()?.Success == false)),
                     "Filter by error status (keep errors)"),
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
-                    () => Task.FromResult(current.Where(x => x.History.Last().Success == true)),
+                Choice.Create(
+                    () => Task.FromResult(current.Where(x => x.History.LastOrDefault()?.Success != false)),
                     "Filter by error status (remove errors)"),
-                Choice.Create<Func<Task<IEnumerable<Renewal>>>>(
+                Choice.Create(
                     () => Task.FromResult(current),
                     "Cancel")
             };

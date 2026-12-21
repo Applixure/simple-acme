@@ -1,12 +1,17 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using PKISharp.WACS.Configuration;
 using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Plugins.TargetPlugins;
 using PKISharp.WACS.Services;
+using PKISharp.WACS.Services.Encryption;
+using PKISharp.WACS.Services.Serialization;
 using PKISharp.WACS.UnitTests.Mock;
 using PKISharp.WACS.UnitTests.Mock.Services;
+using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace PKISharp.WACS.UnitTests.Tests.TargetPluginTests
 {
@@ -44,7 +49,8 @@ ZkoLUgEWU5OcCkq5AIpmloeaCTC/vKrlS5M3BvjEmQ==
             var optionsParser = new ArgumentsParser(log, new MockAssemblyService(log), commandLine.Split(' '));
             var input = new Mock.Services.InputService([]);
             var secretService = new SecretServiceManager(MockContainer.TestScope(), input, plugins, log);
-            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService);
+            var psFactory = new ProtectedStringFactory(new MockProtector(), log);
+            var argsInput = new ArgumentsInputService(log, optionsParser, input, secretService, psFactory);
             var factory = new CsrOptionsFactory(log, argsInput);
             return factory.Default().Result;
         }
@@ -67,9 +73,10 @@ ZkoLUgEWU5OcCkq5AIpmloeaCTC/vKrlS5M3BvjEmQ==
             }
         }
 
+        [OSCondition(OperatingSystems.Linux)]
         [TestMethod]
         public void ScriptReceivesArguments()
-        {
+        {               
             var tempFile = Path.GetTempFileName() + ".sh";
             try
             {
@@ -99,6 +106,6 @@ ZkoLUgEWU5OcCkq5AIpmloeaCTC/vKrlS5M3BvjEmQ==
 fi
 cat <<'CSR'
 {csr}
-CSR";
+CSR".ReplaceLineEndings();
     }
 }

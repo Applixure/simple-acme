@@ -4,7 +4,7 @@ using Org.BouncyCastle.Asn1.X509;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Operators;
 using Org.BouncyCastle.Pkcs;
-using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Extensions;
 using PKISharp.WACS.Plugins.Base.Options;
 using PKISharp.WACS.Plugins.Interfaces;
@@ -23,12 +23,13 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
     /// <summary>
     /// Common implementation between RSA and EC certificates
     /// </summary>
-    public abstract class CsrPlugin<TOptions>(ILogService log, ISettings settings, TOptions options) : 
+    public abstract class CsrPlugin<TOptions>(ILogService log, ISettings settings, ProtectedStringFactory psFactory, TOptions options) : 
         ICsrPlugin
         where TOptions : CsrPluginOptions
     {
         protected readonly ILogService _log = log;
         protected readonly ISettings _settings = settings;
+        protected readonly ProtectedStringFactory _psFactory = psFactory;
         protected readonly TOptions _options = options;
 
         protected string? _cacheData;
@@ -36,7 +37,7 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
 
         async Task<Pkcs10CertificationRequest> ICsrPlugin.GenerateCsr(Target target, string? keyPath)
         {
-            var identifiers = target.GetIdentifiers(false);
+            var identifiers = target.GetIdentifiers();
             var commonName = target.CommonName;
             var extensions = new Dictionary<DerObjectIdentifier, X509Extension>();
 
@@ -77,7 +78,7 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
                 var fi = new FileInfo(cachePath);
                 if (fi.Exists)
                 {
-                    var rawData = new ProtectedString(File.ReadAllText(cachePath), _log);
+                    var rawData = _psFactory.Parse(File.ReadAllText(cachePath));
                     if (!rawData.Error)
                     {
                         _cacheData = rawData.Value;
@@ -105,7 +106,7 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
         /// <param name="cachePath"></param>
         private async Task SaveToCache(string cachePath)
         {
-            var rawData = new ProtectedString(_cacheData);
+            var rawData = _psFactory.Create(_cacheData);
             await FileInfoExtensions.SafeWrite(cachePath, rawData.DiskValue(_settings.Security.EncryptConfig));
         }
 
@@ -159,16 +160,20 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
         private static void ProcessSan(List<Identifier> identifiers, Dictionary<DerObjectIdentifier, X509Extension> extensions)
         {
             // SAN
-            var names = new GeneralNames(identifiers.
+            var names = new GeneralNames([.. identifiers.
                 Select(n => new GeneralName(
                     n.Type switch
                     {
                         IdentifierType.DnsName => GeneralName.DnsName,
                         IdentifierType.IpAddress => GeneralName.IPAddress,
                         _ => GeneralName.OtherName
-                    }, 
-                    n.Value)).
-                ToArray());
+                    },
+                    n switch
+                    {
+                        DnsIdentifier dns => dns.Host.Punycode,
+                        _ => n.Value 
+                    }
+                    ))]);
             Asn1OctetString asn1ost = new DerOctetString(names);
             extensions.Add(X509Extensions.SubjectAlternativeName, new X509Extension(false, asn1ost));
         }
@@ -204,9 +209,9 @@ namespace PKISharp.WACS.Plugins.CsrPlugins
         {
             var cn = "";
             // IP addresses are not allowed in CN
-            if (commonName != null && commonName.Type == IdentifierType.DnsName)
+            if (commonName is DnsIdentifier dns)
             {
-                cn = commonName.Unicode(false).Value;
+                cn = dns.Host.Punycode;
             }
             var attrs = new Dictionary<DerObjectIdentifier, string?>
             {

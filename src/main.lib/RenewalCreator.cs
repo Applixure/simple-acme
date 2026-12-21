@@ -5,6 +5,7 @@ using PKISharp.WACS.Configuration.Arguments;
 using PKISharp.WACS.Configuration.Settings;
 using PKISharp.WACS.Configuration.Settings.Types;
 using PKISharp.WACS.DomainObjects;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Extensions;
 using PKISharp.WACS.Plugins;
 using PKISharp.WACS.Plugins.Base;
@@ -28,7 +29,8 @@ namespace PKISharp.WACS
         IValidationOptionsService validationOptions, AccountManager accountManager,
         NotificationService notification, DueDateStaticService dueDateService,
         ExceptionHandler exceptionHandler, RenewalExecutor renewalExecutor,
-        AcmeClientManager acmeClientManager, ISettings settings)
+        AcmeClientManager acmeClientManager, ISettings settings,
+        ProtectedStringFactory protectedStringFactory)
     {
         private readonly IValidationOptionsService _validation = validationOptions;
 
@@ -98,7 +100,13 @@ namespace PKISharp.WACS
         {
             log.Information(LogType.All, "Running in mode: {runLevel}", runLevel);
 
-            tempRenewal ??= Renewal.Create(settings.BaseUri, mainArgs.Id);
+            tempRenewal ??= new Renewal
+            {
+                New = true,
+                Id = string.IsNullOrEmpty(mainArgs.Id) ? ShortGuid.NewGuid().ToString() : mainArgs.Id,
+                EndPoint = settings.BaseUri.ToString(),
+                PfxPassword = protectedStringFactory.Create(PasswordGenerator.Generate())
+            };
 
             // Choose the target plugin
             var resolver = CreateResolver(container, runLevel);

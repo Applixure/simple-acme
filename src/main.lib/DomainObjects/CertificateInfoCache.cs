@@ -1,5 +1,6 @@
 ﻿using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.X509;
+using PKISharp.WACS.DomainObjects.Identifiers;
 using PKISharp.WACS.Services;
 using System.Collections.Generic;
 using System.IO;
@@ -31,14 +32,15 @@ namespace PKISharp.WACS.DomainObjects
         /// </summary>
         public FileInfo CacheFile { get; private set; }
 
-        public X509Certificate Certificate => _inner.Certificate;
-        public IEnumerable<X509Certificate> Chain => _inner.Chain;
+        public X509Certificate Leaf => _inner.Leaf;
+        public IEnumerable<X509Certificate> Intermediates => _inner.Intermediates;
         public PfxWrapper Collection => _inner.Collection;
-        public Identifier? CommonName => _inner.CommonName;
+        public DnsIdentifier? CommonName => _inner.CommonName;
         public AsymmetricKeyParameter? PrivateKey => _inner.PrivateKey;
         public IEnumerable<Identifier> SanNames => _inner.SanNames;
         public string FriendlyName => _inner.FriendlyName;
         public string Thumbprint => _inner.Thumbprint;
+        public X509Certificate? Root => _inner.Root;
         public byte[] GetHash() => _inner.GetHash();
     }
 }

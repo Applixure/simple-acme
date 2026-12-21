@@ -27,11 +27,13 @@ namespace PKISharp.WACS.Services
         private readonly ILogService _log;
         private readonly ISettings _settings;
         private readonly DirectoryInfo _cache;
+        private readonly ProtectedStringFactory _psFactory;
 
-        public CacheService(ILogService log, ISettings settingsService)
+        public CacheService(ILogService log, ISettings settingsService, ProtectedStringFactory psFactory)
         {
             _settings = settingsService;
             _log = log;
+            _psFactory = psFactory;
             _cache = new DirectoryInfo(settingsService.Cache.CachePath);
             if (settingsService.Valid)
             {
@@ -46,9 +48,30 @@ namespace PKISharp.WACS.Services
         /// </summary>
         private void CheckStaleFiles()
         {
-            var days = Math.Max(
-                _settings.Cache.DeleteStaleFilesDays, 
-                _settings.ScheduledTask.RenewalDays + 30);
+            // 398 day certificates: 
+            // Last issue: March 14, 2026
+            // Last expire: April 16, 2027
+            // 30 days grace period: May 16, 2027 
+            // Safest value until that date is 428 days (safe for everyone)
+
+            // 200 day certificates: 
+            // Last issue: March 14, 2027
+            // Last expire: September 30, 2027
+            // 30 days grace period: October 30, 2027
+            // Safe value until that date is 230 days
+
+            // 100 day certificates: 
+            // Last issue: March 14, 2029
+            // Last expire: June 22, 2029
+            // 30 days grace period: July 22, 2029
+            // Safe value until that date is 130 days
+
+            // 47 day certificates: 
+            // Forseeable future
+            // Safe value from then is 77 days
+
+            var safeValue = 428;
+            var days = Math.Max(_settings.Cache.DeleteStaleFilesDays ?? safeValue, safeValue);
             var files = _cache.
                 GetFiles().
                 Where(x => x.LastWriteTime < DateTime.Now.AddDays(-days));
@@ -141,7 +164,7 @@ namespace PKISharp.WACS.Services
         {
             foreach (var f in _cache.EnumerateFiles($"*{KeysPostfix}"))
             {
-                var x = new ProtectedString(File.ReadAllText(f.FullName), _log);
+                var x = _psFactory.Parse(File.ReadAllText(f.FullName));
                 _log.Information("Rewriting {x}", f.Name);
                 await f.SafeWrite(x.DiskValue(_settings.Security.EncryptConfig));
             }
@@ -244,12 +267,12 @@ namespace PKISharp.WACS.Services
         /// </summary>
         /// <param name="target"></param>
         /// <returns></returns>
-        private static bool Match(ICertificateInfo info, Target target)
+        private static bool Match(CertificateInfoCache info, Target target)
         {
-            var identifiers = target.GetIdentifiers(false);
-            return info.CommonName == target.CommonName?.Unicode(false) &&
+            var identifiers = target.GetIdentifiers();
+            return info.CommonName == target.CommonName &&
                 info.SanNames.Count() == identifiers.Count &&
-                info.SanNames.All(h => identifiers.Contains(h.Unicode(false)));
+                info.SanNames.All(identifiers.Contains);
         }
 
         /// <summary>
@@ -276,9 +299,9 @@ namespace PKISharp.WACS.Services
             var cacheKeyBuilder = new StringBuilder();
             cacheKeyBuilder.Append(order.CacheKeyPart);
             _ = version > 1 ?
-                cacheKeyBuilder.Append(order.Target.CommonName?.Value) :
+                cacheKeyBuilder.Append(order.Target.CommonName?.Host.Unicode) :
                 cacheKeyBuilder.Append(order.Target.CommonName);
-            cacheKeyBuilder.Append(string.Join(',', order.Target.GetIdentifiers(true).OrderBy(x => x).Select(x => x.Value.ToLower())));
+            cacheKeyBuilder.Append(string.Join(',', order.Target.GetIdentifiers().OrderBy(x => x).Select(x => x.Value.ToLower())));
             _ = order.Target.UserCsrBytes != null ?
                 cacheKeyBuilder.Append(Convert.ToBase64String(order.Target.UserCsrBytes.ToArray())) :
                 cacheKeyBuilder.Append('-');
@@ -414,7 +437,7 @@ namespace PKISharp.WACS.Services
         public CertificateInfoCache? PreviousInfo(Renewal renewal, string order)
         {
             var allInfos = CachedInfos(renewal).
-                OrderByDescending(x => x.Certificate.NotBefore).
+                OrderByDescending(x => x.Leaf.NotBefore).
                 ToList();
             var ret = allInfos.
                 Where(c => c.CacheFile.Name.Contains($"-{order}-")).
@@ -426,8 +449,7 @@ namespace PKISharp.WACS.Services
 
             // Fallback to previous cache without ordername
             ret = allInfos.
-                Where(c => Regex.IsMatch(c.CacheFile.Name[renewal.Id.Length..], "^-[a-f0-9]+" + Regex.Escape(PfxPostFix))).
-                FirstOrDefault();
+                FirstOrDefault(c => Regex.IsMatch(c.CacheFile.Name[renewal.Id.Length..], "^-[a-f0-9]+" + Regex.Escape(PfxPostFix)));
             if (ret != null)
             {
                 return ret;
@@ -435,8 +457,7 @@ namespace PKISharp.WACS.Services
 
             // Fallback to extreme legacy
             return allInfos.
-                Where(c => c.CacheFile.FullName == GetPath(renewal, PfxPostFixLegacy)).
-                FirstOrDefault();
+                FirstOrDefault(c => c.CacheFile.FullName == GetPath(renewal, PfxPostFixLegacy));
         }
     }
 }

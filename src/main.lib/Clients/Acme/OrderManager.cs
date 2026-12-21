@@ -18,7 +18,7 @@ namespace PKISharp.WACS.Clients.Acme
     /// <summary>
     /// The OrderManager makes sure that we don't hit rate limits
     /// </summary>
-    internal class OrderManager(ILogService log, ISettings settings)
+    internal class OrderManager(ILogService log, ISettings settings, ProtectedStringFactory psFactory)
     {
         private readonly DirectoryInfo _orderPath = settings.Valid ?
                 new DirectoryInfo(Path.Combine(settings.Client.ConfigurationPath, "Orders")) :
@@ -44,7 +44,7 @@ namespace PKISharp.WACS.Clients.Acme
             cacheKeyBuilder.Append(accountId);
             cacheKeyBuilder.Append(orderParameters.Profile);
             cacheKeyBuilder.Append(order.Target.CommonName);
-            cacheKeyBuilder.Append(string.Join(',', order.Target.GetIdentifiers(true).OrderBy(x => x).Select(x => x.Value.ToLower())));
+            cacheKeyBuilder.Append(string.Join(',', order.Target.GetIdentifiers().OrderBy(x => x).Select(x => x.Value)));
             _ = order.Target.UserCsrBytes != null ?
                 cacheKeyBuilder.Append(Convert.ToBase64String(order.Target.UserCsrBytes.ToArray())) :
                 cacheKeyBuilder.Append('-');
@@ -267,7 +267,7 @@ namespace PKISharp.WACS.Clients.Acme
             try
             {
                 // Determine final shape of the certificate
-                var identifiers = target.GetIdentifiers(false);
+                var identifiers = target.GetIdentifiers();
 
                 // Create the order
                 var order = default(AcmeOrderDetails?);
@@ -413,7 +413,7 @@ namespace PKISharp.WACS.Clients.Acme
         {
             foreach (var f in _orderPath.EnumerateFiles($"*.{_orderKeyExtension}"))
             {
-                var x = new ProtectedString(File.ReadAllText(f.FullName), log);
+                var x = psFactory.Parse(File.ReadAllText(f.FullName));
                 log.Information("Rewriting {x}", f.Name);
                 await f.SafeWrite(x.DiskValue(settings.Security.EncryptConfig));
             }
